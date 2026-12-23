@@ -25,12 +25,14 @@
  *   SAVE         keep all this as the power-on state
  *   MIDI in      notes play the pads
  */
-#define APP_NAME "AURORA"
+#define APP_NAME "ROCKET AURORA"
 #include "platform.c"
 #define LV_COUNT(c, x, k) ((void)0)
 #include "dsp.c"
 #include "hall.c"
 #include "grimm_choir.h"                     /* the choir's singers (VocalSet, CC BY 4.0: see LICENSING.md) */
+#include "uk_font.h"                         /* ROCKET: the Cyrillic fonts (Terminus, SIL OFL 1.1) */
+#include "rocket_carols.h"                   /* ROCKET: the carols (tools/gen_carols.py) */
 
 /* ------------------------------------------------------------------ small things */
 static inline int32_t sin15(uint32_t ph)        /* a full cycle over 2^32 -> -32767 .. 32767 */
@@ -134,8 +136,22 @@ typedef struct {
     uint8_t shim;
     uint8_t def[8];
     uint8_t c[3][3], sky[2][3];
+    uint8_t song;                               /* ROCKET: 1 + the carol it sings (0: none, the machine alone) */
 } scene_t;
 static const scene_t SCENES[] = {
+    /* ROCKET AURORA: the carols first. Blue and gold, the sky of a Christmas night */
+    {"ЩЕДРИК", 5, 7, 30, 20, 90, 0, 40, {40, 70, 104, 40, 64, 84, 24, 72},
+     {{255, 214, 40}, {255, 150, 30}, {40, 100, 235}}, {{2, 4, 18}, {10, 24, 60}}, 1},
+    {"ДОБРИЙ ВЕЧІР", 5, 2, 44, 26, 100, -1, 20, {36, 60, 108, 36, 60, 80, 30, 84},
+     {{255, 190, 70}, {230, 110, 40}, {60, 70, 220}}, {{4, 3, 14}, {26, 16, 44}}, 2},
+    {"ГІМН УКРАЇНИ", 5, 2, 20, 30, 110, 0, 30, {34, 76, 110, 30, 56, 78, 16, 90},
+     {{255, 220, 0}, {120, 170, 255}, {0, 87, 200}}, {{1, 4, 20}, {6, 30, 70}}, 3},
+    {"НІЧ ЯКА МІСЯЧНА", 5, 9, 10, 34, 110, 0, 50, {38, 64, 112, 50, 70, 82, 30, 70},
+     {{220, 230, 255}, {120, 150, 255}, {255, 200, 90}}, {{2, 3, 14}, {14, 20, 46}}, 4},
+    {"ЦВІТЕ ТЕРЕН", 5, 7, 52, 24, 96, 0, 24, {40, 58, 100, 44, 62, 80, 36, 80},
+     {{255, 240, 250}, {200, 130, 255}, {255, 170, 60}}, {{5, 3, 14}, {28, 14, 40}}, 5},
+    {"ОЙ У ЛУЗІ", 5, 2, 70, 30, 100, -1, 10, {42, 56, 98, 40, 66, 76, 40, 96},
+     {{255, 120, 40}, {200, 30, 40}, {40, 40, 120}}, {{6, 2, 8}, {36, 12, 16}}, 6},
     {"BOREAL", 0, 2, 58, 28, 70, 0, 0, {52, 64, 92, 56, 60, 44, 30, 78},
      {{70, 255, 140}, {30, 205, 215}, {150, 70, 235}}, {{2, 4, 14}, {8, 20, 38}}},
     {"EMBER", 4, 9, 96, 40, 90, -1, 0, {40, 46, 84, 40, 48, 26, 46, 96},
@@ -184,6 +200,9 @@ static volatile int32_t vis_lvl[NV], vis_note[NV];   /* each voice: 0 .. 255, it
 static volatile int32_t vis_env[NV], vis_stage[NV], vis_hf[NV], vis_kind[NV];   /* its envelope 0..255; 0 attack, 1 held,
                                                  * 2 released; how far through its hold 0..255; 0 machine, 1 key, 2 latched */
 static volatile int32_t vis_out;                /* the output's peak over the last block (Q15) */
+#define NSCOPE 1024u                            /* ROCKET: the output, every 4th frame, for the star's traces */
+static int8_t scope[NSCOPE];
+static volatile uint32_t scope_w;
 static volatile uint32_t vis_bell_seq;          /* bells struck so far */
 static volatile int32_t vis_bell_note, vis_bell_kind;   /* the last: its note; 0 the machine, 1 a fall, 2 a key */
 static volatile int32_t vis_chord, vis_drone;   /* the degree the harmony leans on; the drone's level (Q15) */
@@ -998,6 +1017,55 @@ static void gen_bell(void)                      /* a bell, or a phrase of the mo
     }
     bell_strike(base + scale_note(s, deg < 0 ? deg + (int32_t)s->n : deg), 50 + (int32_t)arnd_n(70), 0);
 }
+/* ROCKET: the carol. A carol scene sings its song slowly over the machine's pads: the bells and the choir carry the
+ * melody, the pads lean on the song's chords. Then a while of the machine alone, and the song again, each time a
+ * little otherwise: bells with the choir under the long notes, the choir alone, the bells an octave up */
+#define CAR_ID 300                              /* (the choir voice the melody holds) */
+static struct { int32_t song, i, t, rest, pass, sing, held; } car = {-2, 0, 0, 0, 0, 0, -1};
+static volatile int32_t vis_carol = -1, vis_carol_i = -1, vis_carol_pass;   /* for the screen */
+static volatile uint32_t vis_carol_seq;          /* notes sung so far */
+static int car_singing(void) { return car.song >= 0 && car.sing; }
+static void car_tick(void)                      /* once a block, while the machine runs */
+{
+    const carol_t *c;
+    int32_t song = (int32_t)SCENES[g_scene].song - 1, p, d, ms, mode;
+    if (song != car.song) {                     /* a new scene: its song begins after a breath */
+        if (car.held >= 0) choir_off(car.held), car.held = -1;
+        car.song = song, car.pass = 0, car.rest = 0, car.sing = song >= 0, car.i = 0, car.t = BLK(3500);
+        vis_carol = song, vis_carol_i = -1;
+        return;
+    }
+    if (song < 0) return;
+    if (!car.sing) {                            /* between: the machine alone */
+        if (--car.rest <= 0) car.sing = 1, car.i = 0, car.t = BLK(1200), car.pass++, vis_carol_pass = car.pass;
+        return;
+    }
+    if (--car.t > 0) return;
+    c = &CAROL[song];
+    if (car.held >= 0) choir_off(car.held), car.held = -1;
+    if (car.i >= (int32_t)c->n) {               /* the end: a long rest (~15 .. 30 s) */
+        car.sing = 0, car.rest = BLK(15000 + (int32_t)arnd_n(15000)), vis_carol_i = -1;
+        return;
+    }
+    p = c->pit[car.i], d = c->dur[car.i];
+    if (c->chd[car.i] >= 0 && c->chd[car.i] % (int32_t)SCALES[g_scale].n != gn.chord) {   /* a new bar's chord */
+        gn.chord = c->chd[car.i] % (int32_t)SCALES[g_scale].n;
+        vis_chord = gn.chord, vis_chord_seq = vis_chord_seq + 1u;
+        if (gn.t_pad > BLK(600)) gn.t_pad = BLK(120 + (int32_t)arnd_n(500));
+    }
+    ms = d * (int32_t)c->ms16;
+    ms += (int32_t)arnd_n((uint32_t)ms / 10u + 1u) - ms / 20;   /* a breath of rubato */
+    car.t = BLK(ms) > 0 ? BLK(ms) : 1;
+    if (p != -128) {
+        int32_t note = 60 + EROOT + p + 12 * g_oct, vel = 64 + d * 5 + (c->chd[car.i] >= 0 ? 14 : 0);
+        mode = car.pass % 3;
+        if (mode != 1) bell_strike(note + (mode == 2 ? 12 : 0), vel > 118 ? 118 : vel, 0);
+        if (mode == 1 || (mode == 0 && ms >= 380))   /* the choir: the whole song, or the long notes under the bells */
+            if (choir_on(note - 12, CAR_ID, 0, mode == 1 ? 210 : 130, mode == 1 ? 2 : 4, 1)) car.held = CAR_ID;
+        vis_carol_seq = vis_carol_seq + 1u;
+    }
+    vis_carol_i = car.i++;
+}
 static void gen_tick(void)                      /* once a block */
 {
     int32_t dens = (PAR(P_DENSITY) * g_sthin) >> 8, bells = (PAR(P_BELLS) * g_sthin) >> 8, base, mean;
@@ -1029,6 +1097,7 @@ static void gen_tick(void)                      /* once a block */
         else gn.next_note = 0;
     }
     if (!g_run) return;
+    car_tick();
     if (--gn.t_pad <= 0) {                      /* DENSITY: a new pad note every ~14 s .. ~0.9 s */
         base = 14000 >> (dens >> 5);
         mean = base - ((base >> 1) * (dens & 31) >> 5);
@@ -1040,8 +1109,9 @@ static void gen_tick(void)                      /* once a block */
     if (--gn.t_bell <= 0) {                     /* BELLS: off, or one (or a phrase) every ~12 s .. ~0.9 s */
         mean = 12000 - bells * 86 - dens * 6;
         gn.t_bell = BLK(mean / 2 + (int32_t)arnd_n((uint32_t)mean));
-        if (bells > 0 && !gn.next_note) gen_bell();
+        if (bells > 0 && !gn.next_note && !car_singing()) gen_bell();   /* (the carol is the bells' song now) */
     }
+    if (car_singing() && gn.t_chord < BLK(5000)) gn.t_chord = BLK(5000);   /* (the carol leads the harmony) */
     if (--gn.t_chord <= 0) {                    /* CHORDS: the harmony moves on, the way chords lead */
         static const int8_t NEXT[7][4] = {{3, 4, 5, 1}, {4, 6, 3, 5}, {5, 3, 0, 4}, {0, 4, 1, 6}, {0, 5, 3, 2}, {3, 1, 4, 0}, {0, 4, 2, 5}};
         int32_t mean_c = 60000 - par[P_CHORDS] * 52000 / 127, n = (int32_t)SCALES[g_scale].n;   /* every ~60 s .. ~8 s */
@@ -1097,6 +1167,7 @@ static void app_audio(int32_t *out, uint32_t n)
         int32_t a = l < 0 ? -l : l, b = r < 0 ? -r : r;
         if (a > pk) pk = a;
         if (b > pk) pk = b;
+        if (!(i & 3u)) scope[scope_w++ & (NSCOPE - 1u)] = (int8_t)clamp((l + r) >> 9, -127, 127);   /* ROCKET: the star */
         out[2u * i] = ((l * m) >> 5) * sv >> 8;
         out[2u * i + 1u] = ((r * m) >> 5) * sv >> 8;
     }
@@ -1145,7 +1216,7 @@ static int32_t vis_sleep = -1;                  /* the sleep timer: how far thro
 /* the HUD: what a knob just changed, or a line of news */
 enum { HUD_OFF, HUD_KNOB, HUD_MSG };
 static uint32_t hud_mode, hud_until, hud_param;
-static char hud_l[32], hud_r[20];
+static char hud_l[48], hud_r[20];
 static void hud_msg(const char *l, const char *r, uint32_t ms)
 {
     char *d = hud_l;
@@ -1668,6 +1739,108 @@ static void meteor(uint32_t now, int32_t x, int32_t y, int32_t dx, int32_t dy, u
             return;
         }
 }
+/* ROCKET: the star. An eight-pointed star in the middle of the sky: two squares, one turned an eighth, each edge an
+ * oscilloscope's trace of what AURORA plays (the eight edges one after another: a loop of ~46 ms), the one square
+ * gold, the other amber. It glows with the sound, and every peak flashes it. In the water, its reflection */
+#define STAR_CX 120
+#define STAR_CY 92
+#define STAR_R 62
+#define NSTP 1400u
+#define EDGE_N 64                               /* scope samples per edge */
+static uint8_t stp_x[NSTP], stp_y[NSTP], stp_c[NSTP];   /* the traces' pixels: where, which square */
+static uint32_t nstp;
+static int16_t vtx_x[8], vtx_y[8];
+static int32_t star_env, star_avg, star_ref = 4000, star_fl, star_amp = 40, star_b;
+static void star_setup(uint32_t now)
+{
+    uint32_t rot = v_t * 9000u, e, j;          /* (it turns, very slowly, with the sky) */
+    int32_t pk = vis_out, px = -1, py = -1, gain, A, lvl, top = 1;
+    uint32_t w0 = scope_w - 8u * EDGE_N - 4u;
+    star_avg += (pk - star_avg) >> 4;           /* the peak meter: a quick envelope over a slow average */
+    star_env = pk > star_env ? pk : star_env - (star_env >> 3);
+    star_ref = pk > star_ref ? pk : star_ref - (star_ref >> 9);
+    if (star_ref < 2000) star_ref = 2000;
+    if (pk > star_avg + (star_avg >> 1) + star_ref / 16 && star_fl < 110) star_fl = 255;   /* a peak: the flash */
+    else star_fl = star_fl > 16 ? star_fl - 16 : 0;
+    lvl = star_env * 255 / star_ref;
+    star_b = 70 + lvl * 120 / 255 + star_fl / 2;
+    star_b = (star_b * v_run_lvl) >> 8;
+    star_b = (star_b * (256 - ov_fade)) >> 8;
+    if (now - v_boot < 5200u)                   /* switched on: the name first, then the star rises */
+        star_b = now - v_boot < 3400u ? 0 : star_b * (int32_t)(now - v_boot - 3400u) / 1800;
+    if (star_b > 255) star_b = 255;
+    A = 2 + lvl * 7 / 255 + star_fl / 48;      /* how far the traces swing, px */
+    for (e = 0; e < 8u; e++) {                  /* the points: k * 45 degrees */
+        uint32_t ph = rot + e * 0x20000000u;
+        vtx_x[e] = (int16_t)(STAR_CX + ((sin15(ph + 0x40000000u) * STAR_R) >> 15));
+        vtx_y[e] = (int16_t)(STAR_CY - ((sin15(ph) * STAR_R) >> 15));
+    }
+    for (j = 0; j < 8u * EDGE_N; j++) {          /* the traces' own gain: their loudest sample to the swing */
+        int32_t v = scope[(w0 + j) & (NSCOPE - 1u)];
+        if (v < 0) v = -v;
+        if (v > top) top = v;
+    }
+    star_amp = top > star_amp ? top : star_amp - (star_amp >> 4);
+    if (star_amp < 6) star_amp = 6;
+    gain = (A << 16) / star_amp;
+    nstp = 0;
+    for (e = 0; e < 8u; e++) {                  /* square A: points 0 2 4 6; square B: 1 3 5 7 */
+        uint32_t a = e < 4u ? e * 2u : (e - 4u) * 2u + 1u, b = (a + 2u) & 7u;
+        uint32_t mid = rot + a * 0x20000000u + 0x20000000u;   /* the edge's normal: out through its middle */
+        int32_t nx = sin15(mid + 0x40000000u), ny = -sin15(mid);
+        int32_t ax = vtx_x[a], ay = vtx_y[a], bx = vtx_x[b], by = vtx_y[b];
+        px = -1;
+        for (j = 0; j <= EDGE_N; j++) {
+            int32_t v = scope[(w0 + e * EDGE_N + j) & (NSCOPE - 1u)];
+            int32_t win = sin15(j * (0x80000000u / EDGE_N));   /* (0 at the points: the edges meet) */
+            int32_t d = ((((v * gain) >> 16) * win) >> 15);
+            int32_t x = ax + (bx - ax) * (int32_t)j / EDGE_N + ((d * nx) >> 15);
+            int32_t y = ay + (by - ay) * (int32_t)j / EDGE_N + ((d * ny) >> 15);
+            if (px >= 0) {                      /* a line from the last point */
+                int32_t dx = x - px, dy = y - py, n = dx < 0 ? -dx : dx, m = dy < 0 ? -dy : dy, k;
+                if (m > n) n = m;
+                for (k = 1; k <= n && nstp < NSTP; k++) {
+                    int32_t qx = px + dx * k / n, qy = py + dy * k / n;
+                    if ((uint32_t)qx < 240u && (uint32_t)qy < 240u)
+                        stp_x[nstp] = (uint8_t)qx, stp_y[nstp] = (uint8_t)qy, stp_c[nstp] = (uint8_t)(e >> 2), nstp++;
+                }
+            }
+            px = x, py = y;
+        }
+    }
+}
+static void star_strip(uint32_t y0)             /* the star into this strip */
+{
+    static const uint8_t COL[2][3] = {{255, 206, 24}, {255, 118, 8}};   /* gold, amber */
+    int32_t b = star_b, g = b / 3, f = star_fl, lo = (int32_t)y0 - 2, hi = (int32_t)(y0 + STRIP) + 1, rb = b / 4;
+    uint32_t k;
+    if (b <= 0) return;
+    for (k = 0; k < nstp; k++) {
+        int32_t x = stp_x[k], y = stp_y[k];
+        const uint8_t *c = COL[stp_c[k]];
+        if (y >= lo && y <= hi) {
+            int32_t r = c[0] * b >> 8, gg = c[1] * b >> 8, bb = c[2] * b >> 8;
+            px_add(x, y, y0, r, gg, bb);
+            r = c[0] * g >> 8, gg = c[1] * g >> 8, bb = c[2] * g >> 8;
+            px_add(x - 1, y, y0, r, gg, bb), px_add(x + 1, y, y0, r, gg, bb);
+            px_add(x, y - 1, y0, r, gg, bb), px_add(x, y + 1, y0, r, gg, bb);
+        }
+        if (y < HZ && !v_ice) {                 /* in the water: squeezed, faint */
+            int32_t ry = HZ + ((HZ - 1 - y) * 4) / 7;
+            if (ry >= lo && ry <= hi) px_add(x, ry, y0, c[0] * rb >> 8, c[1] * rb >> 8, c[2] * rb >> 8);
+        }
+    }
+    if (f > 40)                                 /* a flash: the eight points spark */
+        for (k = 0; k < 8u; k++) {
+            int32_t x = vtx_x[k], y = vtx_y[k], j, h = f * b >> 8;
+            for (j = 1; j < 2 + f / 40; j++) {
+                int32_t a = h * (8 - j) / 8;
+                px_add(x - j, y, y0, a, a * 7 / 8, a / 3), px_add(x + j, y, y0, a, a * 7 / 8, a / 3);
+                px_add(x, y - j, y0, a, a * 7 / 8, a / 3), px_add(x, y + j, y0, a, a * 7 / 8, a / 3);
+            }
+            px_add(x, y, y0, h, h, h);
+        }
+}
 static void frame_setup(uint32_t now)
 {
     const scene_t *sc = &SCENES[g_scene];
@@ -1688,6 +1861,7 @@ static void frame_setup(uint32_t now)
     ov_fade += view != PG_HOME && view == ov_page ? (256 - ov_fade + 3) / 4 : -(ov_fade + 3) / 4;
     ov_fade = clamp(ov_fade, 0, 256);
     if (ov_fade == 0) ov_page = view;
+    star_setup(now);
     t = v_tc;
     ice = v_ice;
     for (k = 0; k < 5u; k++) {                  /* the colours ease to the scene's (and to ice, frozen) */
@@ -1800,6 +1974,45 @@ static void frame_setup(uint32_t now)
     ov_setup(now);
 }
 
+/* ROCKET: text in Ukrainian. UTF-8 in, the fonts' codes out (ASCII as it is, the alphabet from 160; FONT_LU has no small
+ * letters: they go up) */
+static void uk_conv(const char *s, char *d, uint32_t cap, int caps)
+{
+    const uint8_t *u = (const uint8_t *)s;
+    char *e = d + cap - 1u;
+    while (*u && d < e) {
+        uint32_t cp = *u++, k;
+        if (cp >= 0xC0u && cp < 0xE0u && *u) cp = (cp & 31u) << 6 | (*u++ & 63u);
+        else if (cp >= 0xE0u && cp < 0xF0u && u[0] && u[1]) cp = (cp & 15u) << 12 | (u[0] & 63u) << 6 | (u[1] & 63u), u += 2;
+        if (caps) {
+            if (cp >= 'a' && cp <= 'z') cp -= 32u;
+            else if (cp >= 0x430u && cp < 0x450u) cp -= 0x20u;
+            else if (cp == 0x454u || cp == 0x456u || cp == 0x457u) cp -= 0x50u;
+            else if (cp == 0x491u) cp = 0x490u;
+        }
+        if (cp < 127u) { *d++ = (char)cp; continue; }
+        for (k = 0; k < sizeof UK_CP / sizeof UK_CP[0] && UK_CP[k] != cp; k++) {}
+        *d++ = k < sizeof UK_CP / sizeof UK_CP[0] ? (char)(160u + k) : '?';
+    }
+    *d = 0;
+}
+static int32_t uk_text(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t c)
+{
+    char b[64];
+    int big = f == &FONT_L || f == &FONT_LU;
+    uk_conv(s, b, sizeof b, big);
+    return cv_text(x, y, big ? &FONT_LU : &FONT_SU, b, c);
+}
+static int32_t uk_w(const felucca_font_t *f, const char *s)
+{
+    char b[64];
+    int big = f == &FONT_L || f == &FONT_LU;
+    uk_conv(s, b, sizeof b, big);
+    return text_w(big ? &FONT_LU : &FONT_SU, b);
+}
+#define cv_text uk_text
+#define text_w uk_w
+
 static void hud_draw(uint32_t y0, uint32_t now)   /* the HUD's text into this strip */
 {
     const char *tl = 0, *tr = 0;
@@ -1808,9 +2021,11 @@ static void hud_draw(uint32_t y0, uint32_t now)   /* the HUD's text into this st
     cv_oy = -(int32_t)y0;
     if (now - v_boot < 4200u) {                 /* switched on: the name, fading */
         uint32_t a = now - v_boot, f = a < 600u ? a * 255u / 600u : a > 3200u ? (4200u - a) * 255u / 1000u : 255u;
-        if (y0 + STRIP > 70u && y0 < 124u) {
-            cv_text((240 - text_w(&FONT_L, "AURORA")) / 2, 70, &FONT_L, "AURORA", RGB(f, f, f));
-            cv_text((240 - text_w(&FONT_S, "ambient machine")) / 2, 106, &FONT_S, "ambient machine", RGB(f * 150u / 255u, f * 200u / 255u, f * 190u / 255u));
+        if (y0 + STRIP > 40u && y0 < 166u) {   /* ROCKET AURORA: blue and gold, a carol's line under */
+            cv_text((240 - text_w(&FONT_L, "ROCKET")) / 2, 42, &FONT_L, "ROCKET", RGB(f * 90u / 255u, f * 160u / 255u, f));
+            cv_text((240 - text_w(&FONT_L, "AURORA")) / 2, 78, &FONT_L, "AURORA", RGB(f, f * 214u / 255u, 0));
+            cv_text((240 - text_w(&FONT_S, "різдвяний ембієнт")) / 2, 118, &FONT_S, "різдвяний ембієнт", RGB(f, f * 200u / 255u, f * 150u / 255u));
+            cv_text((240 - text_w(&FONT_S, "Щедрик · Добрий вечір")) / 2, 140, &FONT_S, "Щедрик · Добрий вечір", RGB(f * 150u / 255u, f * 180u / 255u, f));
         }
     }
     if (y0 == 0u) {                             /* the top line: news, a knob, the page, what is held */
@@ -1923,6 +2138,7 @@ static void strip_draw(uint32_t s, uint32_t now)
             px_add(hx - met[k].dx * j / 7, hy - met[k].dy * j / 7, y0, b, b, (b * 5) >> 2);
         }
     }
+    star_strip(y0);
     ov_strip(y0, now);
     hud_draw(y0, now);
     cv_blit(0, y0);
@@ -1986,7 +2202,7 @@ static void scene_load(uint32_t s, int with_sets)   /* a scene: its scale, its r
 }
 static void hud_status(uint32_t ms)
 {
-    char l[32], r[20], *q;
+    char l[48], r[20], *q;
     q = put_s(l, SCENES[g_scene].name);
     q = put_s(r, NOTE_NAME[EROOT]);
     q = put_s(q, " ");
