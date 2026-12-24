@@ -18,7 +18,7 @@ id = DOBRYI VECIR
 title = ДОБРИЙ ВЕЧІР
 key = D minor
 bpm = 138
-stretch = 2
+stretch = 1
 lead = PLUCK:1
 meter = 4/4
 melody =
@@ -31,7 +31,7 @@ id = HIMN UKRAINY
 title = ГІМН УКРАЇНИ
 key = D minor
 bpm = 140
-stretch = 2
+stretch = 1
 lead = DX7:BRASS
 meter = 4/4
 melody =
@@ -47,7 +47,7 @@ id = NICH YAKA
 title = НІЧ ЯКА МІСЯЧНА
 key = A minor
 bpm = 138
-stretch = 2
+stretch = 1
 lead = DX7:VIBES
 meter = 3/4
 melody =
@@ -61,7 +61,7 @@ id = TSVITE TEREN
 title = ЦВІТЕ ТЕРЕН
 key = G minor
 bpm = 140
-stretch = 2
+stretch = 1
 lead = DX7:REED
 meter = 6/8
 melody =
@@ -74,7 +74,7 @@ id = OI U LUZI
 title = ОЙ У ЛУЗІ
 key = D minor
 bpm = 140
-stretch = 2
+stretch = 1
 lead = DX7:REED
 meter = 4/4
 melody =
@@ -86,3 +86,68 @@ melody =
   [M:4/4] F4/4 A4/4 C5/6 B4/2 | [M:6/4] C5/2 D5/2 C5/2 Bb4/2 A4/2 G4/2 A4/2 Bb4/2 A4/2 G4/2 F4/2 E4/2 |
   [M:4/4] D4/4 F4/4 A4/6 G4/2 | A4/2 Bb4/2 A4/2 G4/2 F4/2 E4/2 D4/2 F4/2 | [M:7/4] A4/4 G4/4 F4/2 E4/2 D4/8 R/8 |
 
+
+[song]
+id = NOVA RADIST
+title = НОВА РАДІСТЬ СТАЛА
+key = A minor
+bpm = 140
+stretch = 1
+lead = DX7:BELL
+meter = 3/4
+# (Andrea McCrady's carillon arrangement for the House of Commons of Canada, the tune as it is sung)
+melody =
+  A4/2 A4/2 A4/2 C5/2 B4/2 A4/2 | G#4/4 A4/8 | C5/2 C5/2 C5/2 B4/1 C5/1 D5/2 C5/2 | B4/4 C5/8 |
+  ( C5/2 C5/2 C5/4 B4/2 D5/2 | C5/1 B4/1 A4/1 G#4/1 A4/4 E4/4 | C5/2 C5/2 D5/2 C5/2 B4/2 A4/2 | G#4/4 A4/8 | )x2
+
+[song]
+id = KOLIADNYTSIA
+title = КОЛЯД, КОЛЯД, КОЛЯДНИЦЯ
+key = Bb major
+bpm = 140
+stretch = 1
+lead = DX7:VIBES
+meter = 2/4
+# (the Homin choir's book «Колядки та щедрівки», 2005, p. 138: Khersonshchyna)
+melody =
+  ( A4/2 A4/2 A4/2 G4/2 | F4/2 F4/2 Bb4/2 Bb4/2 | )x2
+  A4/2 A4/2 A4/2 G4/2 | F4/2 F4/2 Bb4/4 | A4/2 A4/2 A4/2 G4/2 | F4/2 F4/2 Bb4/4 |
+
+[song]
+id = SHCHEDRIVOCHKA
+title = ЩЕДРІВОЧКА ЩЕДРУВАЛА
+key = Bb major
+bpm = 140
+stretch = 1
+lead = DX7:BELL
+meter = 2/4
+# (the Homin choir's book, p. 141: Chernihivshchyna; sung over and over, the last time slower)
+melody =
+  ( A4/2 A4/2 A4/2 G4/2 | F4/2 F4/2 Bb4/2 Bb4/2 | A4/2 A4/2 A4/2 G4/2 | F4/2 F4/2 Bb4/2 Bb4/2 | )x2
+  A4/4 A4/4 | A4/4 G4/4 | F4/4 F4/4 | Bb4/8 |
+
+[song]
+id = SYVAIA ZOZULENKA
+title = ОЙ СИВАЯ ТА Й ЗОЗУЛЕНЬКА
+key = G minor
+bpm = 140
+stretch = 1
+lead = DX7:BELL
+meter = 4/4
+# (the Homin choir's score: Naddniprianshchyna, harmonised by Leopold Yashchenko; the tune of the sopranos)
+melody =
+  ( G4/4 D5/4 D5/4 D5/4 | C5/2 Bb4/2 A4/2 G4/2 F#4/4 D4/4 | G4/6 A4/2 Bb4/4 A4/4 | G4/6 A4/2 Bb4/4 A4/4 |
+    G4/6 A4/2 Bb4/4 A4/4 | G4/4 A4/4 G4/8 | )x2
+
+[song]
+id = PODOLIANOCHKA
+title = ПОДОЛЯНОЧКА
+key = D minor
+bpm = 140
+stretch = 1
+lead = PLUCK:1
+meter = 4/4
+# (the Homin choir's score of the spring game song, from printed sources)
+melody =
+  ( D4/2 F4/2 A4/4 A4/4 A4/4 | G4/2 A4/2 Bb4/4 A4/4 A4/4 | )x2
+  G4/4 F4/2 E4/2 D4/4 F4/4 | G4/2 G4/2 F4/2 E4/2 D4/4 F4/4 | G4/2 G4/2 F4/2 E4/2 D4/4 F4/4 | G4/2 G4/2 F4/2 E4/2 D4/4 D4/4 |
