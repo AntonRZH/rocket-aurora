@@ -43,6 +43,18 @@ if bad:
 print("build_fwsc: SDK files are the tested ones")
 PY
 
+# ROCKET: GR!MM's stack check follows the flash driver's calls through a pointer (its RAM code) from fl_write and st_read;
+# with AURORA's larger code the compiler folds those two into ota_prog and ota_fread, so the same calls are listed there too
+python3 - "$GRIMM/tools/stack_check.py" <<'PY'
+import sys
+p = sys.argv[1]; s = open(p).read()
+a = '"settings_save": RAMT}'
+b = '"settings_save": RAMT, "ota_prog": RAMT, "ota_fread": RAMT}'
+if a not in s and b not in s:
+    sys.exit("build_fwsc: GR!MM's tools/stack_check.py has changed: check GRIMM_REF")
+open(p, "w").write(s.replace(a, b))
+PY
+
 # AURORA in place of GR!MM's main file (aurora.c includes GR!MM's platform.c, dsp.c and hall.c, unchanged)
 cp firmware/src/aurora.c "$GRIMM/firmware/src/aurora.c"
 cp firmware/src/uk_font.h firmware/src/rocket_carols.h "$GRIMM/firmware/src/"   # (ROCKET: the fonts, the carols)
