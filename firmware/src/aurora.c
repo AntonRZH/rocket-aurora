@@ -74,24 +74,25 @@ enum { P_DENSITY, P_BRIGHT, P_SPACE, P_DRIFT,   /* HOME: the sky */
        P_RATE, P_SWEEP, P_WIDTH, P_TREMOLO,     /* LFO: their motion */
        P_DTONE, P_FIFTH, P_SUB, P_BREATH,       /* GLO: the drone */
        P_CHORDS, P_RANGE, P_VOICES, P_EVOLVE,   /* SEQ: the machine */
-       P_TEMPO, P_DKTONE, P_BUSY, P_SWING,      /* ARP: the drums */
+       P_KICKS, P_DKTONE, P_BUSY, P_SWING,      /* ARP: the drums (ROCKET: KICKS, the kick divider; PRESETS is the tempo) */
        P_WAVES, P_LOONS, P_MCHOIR, P_SLEEP,     /* FX twice: the night: the water, the loons' calls, the machine's choir, sleep */
        P_PADS, P_BVOL, P_CVOL, P_DRONE,         /* HOME twice: MIX 1 */
        P_WIND, P_LAKE, P_LVOL, P_DLEVEL,        /* HOME three times: MIX 2 (DRUMS 0: off) */
+       P_TEMPO,                                 /* ROCKET: on no page: PRESETS turns it */
        NPARAM };
 static const char *const P_NAME[NPARAM] = {
     "DENSITY", "BRIGHT", "SPACE", "DRIFT", "ECHO", "CHIMES", "TIME", "TONE",
     "ATTACK", "RELEASE", "LENGTH", "KEYS", "WAVE", "DETUNE", "RESO", "SHIMMER",
     "RATE", "SWEEP", "WIDTH", "TREMOLO", "TONE", "FIFTH", "SUB", "BREATH",
-    "CHORDS", "RANGE", "VOICES", "EVOLVE", "TEMPO", "TONE", "BUSY", "SWING", "WAVES", "CALLS", "SWELLS", "SLEEP",
-    "PADS", "BELLS", "CHOIR", "DRONE", "WIND", "LAKE", "LOONS", "DRUMS"};
+    "CHORDS", "RANGE", "VOICES", "EVOLVE", "KICKS", "TONE", "BUSY", "SWING", "WAVES", "CALLS", "SWELLS", "SLEEP",
+    "PADS", "BELLS", "CHOIR", "DRONE", "WIND", "LAKE", "LOONS", "DRUMS", "TEMPO"};
 /* where the knobs start that a scene does not set */
 static const uint8_t P_DEF[NPARAM] = {
     64, 64, 90, 56, 60, 40, 76, 40,
     43, 53, 64, 12, 50, 40, 23, 0,
     56, 20, 90, 0, 50, 64, 0, 24,
-    64, 64, 80, 64, 30, 50, 50, 20, 50, 60, 36, 0,   /* (ROCKET: TEMPO 30 = 90 BPM) */
-    85, 85, 85, 80, 30, 40, 70, 0};
+    64, 64, 80, 64, 0, 50, 50, 20, 50, 60, 36, 0,    /* (ROCKET: KICKS 0: the pattern's own) */
+    85, 85, 85, 80, 30, 40, 70, 0, 30};               /* (ROCKET: TEMPO 30 = 90 BPM) */
 #define BPM_NOW (60u + (uint32_t)par[P_TEMPO])  /* ROCKET: TEMPO in whole BPM, 60 .. 187 (one step one BPM) */
 static const uint8_t SCENE_P[8] = {P_DENSITY, P_BRIGHT, P_SPACE, P_DRIFT, P_ECHO, P_BELLS, P_WIND, P_DRONE};   /* (a scene's def[]) */
 enum { PG_HOME, PG_FX, PG_ENV, PG_EDIT, PG_LFO, PG_GLO, PG_SEQ, PG_RHY, PG_NIGHT, PG_MIX1, PG_MIX2, NPAGE };
@@ -153,6 +154,17 @@ static const scene_t SCENES[] = {
      {{255, 240, 250}, {200, 130, 255}, {255, 170, 60}}, {{5, 3, 14}, {28, 14, 40}}, 5},
     {"ОЙ У ЛУЗІ", 5, 2, 70, 30, 100, -1, 10, {42, 56, 98, 40, 66, 76, 40, 96},
      {{255, 120, 40}, {200, 30, 40}, {40, 40, 120}}, {{6, 2, 8}, {36, 12, 16}}, 6},
+    /* ROCKET (24 Dec 2026): five more: a carol, two children's carols, a shchedrivka, a spring game song */
+    {"НОВА РАДІСТЬ", 5, 9, 24, 22, 96, 0, 44, {40, 72, 104, 40, 64, 86, 22, 74},
+     {{255, 236, 120}, {255, 180, 60}, {70, 110, 240}}, {{2, 3, 16}, {12, 22, 58}}, 7},
+    {"КОЛЯДНИЦЯ", 1, 10, 40, 14, 70, 0, 30, {48, 74, 92, 36, 60, 80, 20, 66},
+     {{255, 210, 90}, {255, 110, 60}, {120, 60, 200}}, {{5, 3, 12}, {30, 14, 36}}, 8},
+    {"ЩЕДРІВОЧКА", 1, 10, 34, 16, 76, 0, 36, {46, 70, 96, 40, 62, 82, 22, 70},
+     {{255, 250, 200}, {120, 220, 255}, {60, 90, 230}}, {{2, 5, 16}, {10, 28, 54}}, 9},
+    {"СИВА ЗОЗУЛЕНЬКА", 5, 7, 28, 24, 100, 0, 34, {40, 64, 106, 44, 64, 80, 26, 80},
+     {{200, 210, 230}, {140, 160, 210}, {255, 200, 110}}, {{3, 3, 12}, {18, 20, 40}}, 10},
+    {"ПОДОЛЯНОЧКА", 5, 2, 46, 18, 80, 0, 26, {50, 70, 94, 42, 60, 70, 34, 76},
+     {{140, 255, 140}, {255, 230, 90}, {80, 170, 255}}, {{3, 6, 10}, {16, 36, 30}}, 11},
     {"BOREAL", 0, 2, 58, 28, 70, 0, 0, {52, 64, 92, 56, 60, 44, 30, 78},
      {{70, 255, 140}, {30, 205, 215}, {150, 70, 235}}, {{2, 4, 14}, {8, 20, 38}}},
     {"EMBER", 4, 9, 96, 40, 90, -1, 0, {40, 46, 84, 40, 48, 26, 46, 96},
@@ -597,7 +609,10 @@ static void wind_render(void)
  * step plays only as often as its chance says (so no two bars are the same), a little late or early, quieter in calm
  * sections, and every four bars EVOLVE moves a step. A soft low heartbeat (a sine falling slowly, no click), a brushed
  * rim (a band of noise with a small knock), a shaker (noise, eased in), and mallets on the chord and the motif, into
- * the echo. All through a dark filter (BRIGHT) and deep into the reverb. TEMPO 60 .. 187 BPM (ROCKET: a BPM a step; it stays when the scene changes), SWING the off-beats late */
+ * the echo. All through a dark filter (BRIGHT) and deep into the reverb. TEMPO 60 .. 187 BPM (ROCKET: on PRESETS, a BPM a
+ * step; it stays when the scene changes), SWING the off-beats late. ROCKET: KICKS (the first knob) 0: the pattern's kicks;
+ * then 1 .. 32 kicks spread evenly over the bar's thirty-seconds, each a little higher the more there are. The clock runs
+ * on while the drums rest: a carol's notes fall on it and its bars are theirs (12 sixteenths in 3/4) */
 enum { DK_KICK = 1, DK_SNARE = 2, DK_HAT = 4, DK_OPEN = 8, DK_PERC = 16 };
 static volatile uint8_t dpat[16], dacc[16], dprob[16];   /* the main loop's new pattern: what, its accent, its chance (%) */
 static volatile uint32_t g_dgen;                /* a new pattern is there (the main loop counts) */
@@ -612,7 +627,13 @@ static struct {
     int32_t on, fade, kamp, kat, kpe, samp, sat, sic1, sic2, hamp, hat_, hdec, hx, hlp, pamp, pidx, lp, lpr, ac, mn;
     uint32_t moff;                              /* MIDI: the drum notes to let go of next block */
     uint8_t pf;                                 /* the step waiting for its moment (humanised) */
+    uint32_t bstep, barlen, half, per;          /* ROCKET: the clock: the sixteenth in the bar, the bar's length, the
+                                                 * half step (the thirty-second), the pattern's span (16, or 12 in threes) */
+    int32_t kup;                                /* ROCKET: the divider's kicks a little higher, the more of them */
 } dm;
+/* ROCKET: KICKS: 0 .. 3 the pattern's own kicks; then 1 .. 32 kicks spread evenly over the bar's 32 thirty-seconds */
+static uint32_t kicks_n(void) { int32_t v = par[P_KICKS]; return v < 4 ? 0u : 1u + (uint32_t)((v - 4) * 31 / 123); }
+static int32_t car_step(uint32_t nx);           /* (the carol, below: its next note on the clock) */
 static void drums_hit(uint32_t f, int32_t a)
 {
     int32_t lv = ((par[P_DLEVEL] * dm.fade >> 8) * g_sthin) >> 8;
@@ -643,6 +664,8 @@ static void drums_step(void)                    /* a new step: what plays of it,
         for (k = 0; k < 16u; k++) apat[k] = dpat[k], aprob[k] = dprob[k];
     }
     f = apat[s];
+    if (kicks_n()) f &= ~(uint32_t)DK_KICK;     /* (ROCKET: KICKS: the divider plays the kicks) */
+    else dm.kup = 0;
     int32_t pr = aprob[s], keep = sec_drums;
     if (s == 0u && (dm.bar & 3u) == 0u && dm.on) {   /* every four bars EVOLVE moves a step (not the downbeat) */
         int32_t ev = par[P_EVOLVE];
@@ -682,26 +705,40 @@ static void drums_render(void)
         dm.gen = g_dgen;
         for (k = 0; k < 16u; k++) apat[k] = dpat[k], aprob[k] = dprob[k];
     }
-    if (g_drums && !dm.on) dm.on = 1, dm.step = 15, dm.pos = 0, dm.len = 1, dm.bar = 0, dm.fade = 40;
+    if (g_drums && !dm.on) dm.on = 1, dm.fade = 40;   /* (ROCKET: they join the clock, which never stops) */
     if (!g_drums) dm.on = 0, dm.pend = 0, vis_step = -1;
-    if (!dm.on && !dm.kamp && !dm.samp && !dm.hamp && !dm.pamp) {   /* (silent: nothing to do; the filter's last crumbs go) */
-        if (dm.lp > -8 && dm.lp < 8 && dm.lpr > -8 && dm.lpr < 8) { dm.lp = dm.lpr = 0; return; }
-    }
+    if (!dm.on && !dm.kamp && !dm.samp && !dm.hamp && !dm.pamp)   /* (silent: the filter's last crumbs go) */
+        if (dm.lp > -8 && dm.lp < 8 && dm.lpr > -8 && dm.lpr < 8) dm.lp = dm.lpr = 0;
     tsvf_coef_k(&c, 84 << 8, 2400);             /* the rim's band, ~1 kHz */
     for (i = 0; i < VB; i++) {
         int32_t y = 0, rv = 0, dly = 0, hr = 0, n;
-        if (dm.on && ++dm.pos >= dm.len) {      /* the next step; SWING: the off-beats come late, the on-beats early */
-            dm.pos = 0, dm.step = (dm.step + 1u) & 15u;
-            if (dm.step == 0u) dm.bar++;
-            if (dm.fade < 256) dm.fade += 14;
-            if (dm.fade > 256) dm.fade = 256;
-            dm.len = dm.step & 1u ? base - base * sw / 400u : base + base * sw / 400u;
-            vis_step = (int32_t)dm.step;
-            drums_step();
+        /* ROCKET: one clock of sixteenths for the drums and the carol, running even while the drums rest: the carol's
+         * notes fall on its steps and each of its bars begins a drum bar (three beats in a 3/4 song); KICKS puts its
+         * kicks on the bar's thirty-seconds. SWING: the off-beats come late, the on-beats early */
+        if (++dm.pos >= dm.len) {
+            uint32_t nx = dm.bstep + 1u >= dm.barlen ? 0u : dm.bstep + 1u, kn;
+            int32_t bl = g_run ? car_step(nx) : 0;
+            if (bl > 0) nx = 0, dm.barlen = (uint32_t)bl;   /* a carol bar begins: a downbeat, its length */
+            else if (nx == 0u) dm.barlen = 16u;
+            if (nx == 0u) dm.per = dm.barlen % 16u == 0u ? 16u : dm.barlen % 12u == 0u ? 12u : 16u, dm.bar++;
+            dm.pos = 0, dm.bstep = nx, dm.step = nx % dm.per;
+            dm.len = nx & 1u ? base - base * sw / 400u : base + base * sw / 400u;
+            dm.half = dm.len >> 1;
+            if (dm.on) {
+                if (dm.fade < 256) dm.fade += 14;
+                if (dm.fade > 256) dm.fade = 256;
+                vis_step = (int32_t)(dm.step & 15u);
+                drums_step();
+                if ((kn = kicks_n()) != 0u && (2u * dm.step * kn) % (2u * dm.per) < kn)
+                    dm.kup = (int32_t)kn * 2, drums_hit(DK_KICK, 70);
+            }
+        } else if (dm.on && dm.pos == dm.half) {   /* (ROCKET: the thirty-second between: KICKS only) */
+            uint32_t kn = kicks_n();
+            if (kn && ((2u * dm.step + 1u) * kn) % (2u * dm.per) < kn) dm.kup = (int32_t)kn * 2, drums_hit(DK_KICK, 55);
         }
         if (dm.pend && --dm.pend == 0u) drums_hit(dm.pf, dm.ac);
         if (dm.kamp) {                          /* the heartbeat: ~90 Hz falling to ~40, eased in over 3 ms */
-            uint32_t f = 40u + ((50u * (uint32_t)dm.kpe) >> 15);
+            uint32_t f = ((40u + ((50u * (uint32_t)dm.kpe) >> 15)) * (256u + (uint32_t)dm.kup)) >> 8;   /* (ROCKET: KICKS raise it) */
             int32_t a = dm.kat < 128 ? (dm.kamp * dm.kat) >> 7 : dm.kamp;
             dm.kat++;
             dm.kph += f * 97391u;
@@ -1018,47 +1055,57 @@ static void gen_bell(void)                      /* a bell, or a phrase of the mo
     }
     bell_strike(base + scale_note(s, deg < 0 ? deg + (int32_t)s->n : deg), 50 + (int32_t)arnd_n(70), 0);
 }
-/* ROCKET: the carol. A carol scene sings its song slowly over the machine's pads: the bells and the choir carry the
- * melody, the pads lean on the song's chords. Then a while of the machine alone, and the song again, each time a
- * little otherwise: bells with the choir under the long notes, the choir alone, the bells an octave up */
+/* ROCKET: the carol. A carol scene sings its song over the machine's pads: the bells and the choir carry the melody,
+ * the pads lean on the song's chords. Then a few bars of the machine alone, and the song again, each time a little
+ * otherwise: bells with the choir under the long notes, the choir alone, the bells an octave up. Its notes are counted
+ * in the drums' sixteenths (car_step, on their clock), so it keeps their tempo and its bars are their bars */
 #define CAR_ID 300                              /* (the choir voice the melody holds) */
-static struct { int32_t song, i, t, rest, pass, sing, held; } car = {-2, 0, 0, 0, 0, 0, -1};
+static struct { int32_t song, i, left, rest, pass, sing, held; } car = {-2, 0, 0, 0, 0, 0, -1};
 static volatile int32_t vis_carol = -1, vis_carol_i = -1, vis_carol_pass;   /* for the screen */
 static volatile uint32_t vis_carol_seq;          /* notes sung so far */
 static int car_singing(void) { return car.song >= 0 && car.sing; }
-static void car_tick(void)                      /* once a block, while the machine runs */
+static void car_tick(void)                      /* once a block, while the machine runs: a new scene, a new song */
+{
+    int32_t song = (int32_t)SCENES[g_scene].song - 1;
+    if (song != car.song) {                     /* its song begins at the next bar but one */
+        if (car.held >= 0) choir_off(car.held), car.held = -1;
+        car.song = song, car.pass = 0, car.rest = 1, car.sing = 0, car.i = 0, car.left = 0;
+        vis_carol = song, vis_carol_i = -1;
+    }
+}
+/* at each sixteenth of the clock (nx: the step of the bar it would be): the carol's next note when its time comes.
+ * Returns the length (sixteenths) of the bar that begins here, if one of the carol's bars does; else 0 */
+static int32_t car_step(uint32_t nx)
 {
     const carol_t *c;
-    int32_t song = (int32_t)SCENES[g_scene].song - 1, p, d, ms, mode;
-    if (song != car.song) {                     /* a new scene: its song begins after a breath */
-        if (car.held >= 0) choir_off(car.held), car.held = -1;
-        car.song = song, car.pass = 0, car.rest = 0, car.sing = song >= 0, car.i = 0, car.t = BLK(3500);
-        vis_carol = song, vis_carol_i = -1;
-        return;
+    int32_t p, d, mode, bl = 0;
+    uint32_t j;
+    if (car.song < 0) return 0;
+    if (!car.sing) {                            /* between: the machine alone, a whole number of bars */
+        if (nx != 0u) return 0;
+        if (car.rest > 0) { car.rest--; return 0; }
+        car.sing = 1, car.i = 0, car.left = 0, car.pass++, vis_carol_pass = car.pass;
     }
-    if (song < 0) return;
-    if (!car.sing) {                            /* between: the machine alone */
-        if (--car.rest <= 0) car.sing = 1, car.i = 0, car.t = BLK(1200), car.pass++, vis_carol_pass = car.pass;
-        return;
-    }
-    if (--car.t > 0) return;
-    c = &CAROL[song];
+    if (car.left > 0 && --car.left > 0) return 0;
+    c = &CAROL[car.song];
     if (car.held >= 0) choir_off(car.held), car.held = -1;
-    if (car.i >= (int32_t)c->n) {               /* the end: a long rest (~15 .. 30 s) */
-        car.sing = 0, car.rest = BLK(15000 + (int32_t)arnd_n(15000)), vis_carol_i = -1;
-        return;
+    if (car.i >= (int32_t)c->n) {               /* the end: four to seven bars of rest */
+        car.sing = 0, car.rest = 3 + (int32_t)arnd_n(4), vis_carol_i = -1;
+        return 0;
     }
     p = c->pit[car.i], d = c->dur[car.i];
-    if (c->chd[car.i] >= 0 && c->chd[car.i] % (int32_t)SCALES[g_scale].n != gn.chord) {   /* a new bar's chord */
-        gn.chord = c->chd[car.i] % (int32_t)SCALES[g_scale].n;
-        vis_chord = gn.chord, vis_chord_seq = vis_chord_seq + 1u;
-        if (gn.t_pad > BLK(600)) gn.t_pad = BLK(120 + (int32_t)arnd_n(500));
+    if (c->chd[car.i] >= 0) {                   /* a bar's first note: its length, and its chord */
+        for (j = (uint32_t)car.i; j < c->n && (j == (uint32_t)car.i || c->chd[j] < 0); j++) bl += c->dur[j];
+        if (c->chd[car.i] % (int32_t)SCALES[g_scale].n != gn.chord) {
+            gn.chord = c->chd[car.i] % (int32_t)SCALES[g_scale].n;
+            vis_chord = gn.chord, vis_chord_seq = vis_chord_seq + 1u;
+            if (gn.t_pad > BLK(600)) gn.t_pad = BLK(120 + (int32_t)arnd_n(500));
+        }
     }
-    ms = d * (int32_t)c->ms16 * 90 / (int32_t)BPM_NOW;   /* (ROCKET: the tempo; 90 BPM: as written) */
-    ms += (int32_t)arnd_n((uint32_t)ms / 10u + 1u) - ms / 20;   /* a breath of rubato */
-    car.t = BLK(ms) > 0 ? BLK(ms) : 1;
+    car.left = d;
     if (p != -128) {
         int32_t note = 60 + EROOT + p + 12 * g_oct, vel = 64 + d * 5 + (c->chd[car.i] >= 0 ? 14 : 0);
+        int32_t ms = d * 15000 / (int32_t)BPM_NOW;   /* (how long it lasts) */
         mode = car.pass % 3;
         if (mode != 1) bell_strike(note + (mode == 2 ? 12 : 0), vel > 118 ? 118 : vel, 0);
         if (mode == 1 || (mode == 0 && ms >= 380))   /* the choir: the whole song, or the long notes under the bells */
@@ -1066,6 +1113,7 @@ static void car_tick(void)                      /* once a block, while the machi
         vis_carol_seq = vis_carol_seq + 1u;
     }
     vis_carol_i = car.i++;
+    return bl;
 }
 static void gen_tick(void)                      /* once a block */
 {
@@ -2036,6 +2084,8 @@ static void hud_draw(uint32_t y0, uint32_t now)   /* the HUD's text into this st
             tl = "SLEEP", tr = par[P_SLEEP] ? (put_s(put_u(val, MIN[(par[P_SLEEP] - 1) * 6 / 127]), " MIN"), val) : "OFF";
         }
         else if (hud_mode == HUD_KNOB && hud_param == P_TEMPO) put_s(put_u(val, BPM_NOW), " BPM"), tl = "TEMPO", tr = val;   /* ROCKET */
+        else if (hud_mode == HUD_KNOB && hud_param == P_KICKS)   /* ROCKET: the kick divider */
+            tl = "KICKS", tr = kicks_n() ? (put_s(put_u(val, kicks_n()), " IN A BAR"), val) : "THE PATTERN'S";
         else if (hud_mode == HUD_KNOB && hud_param < NPARAM) put_u(val, (uint32_t)par[hud_param]), tl = P_NAME[hud_param], tr = val;
         else if (view == PG_NIGHT && vis_sleep >= 0 && vis_sleep < 256) tl = PAGE_NAME[view], tr = "MOON SETTING", cl = C_WHITE;
         else if (view == PG_RHY) tl = PAGE_NAME[view], tr = g_drums ? "PLAYING" : "OFF: SEE MIX 2", cl = C_WHITE;
@@ -2147,7 +2197,7 @@ static void strip_draw(uint32_t s, uint32_t now)
 }
 
 /* ------------------------------------------------------------------ the panel (the main loop) */
-#define SET_MAGIC 0x34525541u                   /* "AUR4" */
+#define SET_MAGIC 0x35525541u                   /* "AUR5" (ROCKET: KICKS where TEMPO was; TEMPO last) */
 #define NMOM 4u                                 /* the moments: hold SAVE + one of the first four white keys (F G A B) keeps
                                                  * one, HOME + it brings it back */
 #define MOMK(k) ((k) == 0u ? 0 : (k) == 2u ? 1 : (k) == 4u ? 2 : (k) == 6u ? 3 : -1)
