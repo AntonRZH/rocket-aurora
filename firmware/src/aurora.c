@@ -18,7 +18,7 @@
  *   ARP    DRUMS      TEMPO    LEVEL    BUSY     SWING      the pattern as rows of lights, a playhead (LEVEL 0: off)
  *
  *   ALGORITHM    the scene (its sound, its sky, its scale, its settings)      SELECT   the scale
- *   PRESETS      the root note                                                OCT-/+   the register (both: middle)
+ *   PRESETS      ROCKET: the tempo (BPM; SEL held: the root note)             OCT-/+   the register (both: middle)
  *   keys         PADS: play pads, snapped to the scale; HOLD: a key latches its note; BELLS: strike bells; CHOIR: sing
  *   SEL          tap: the keys' mode (PADS, HOLD, BELLS, CHOIR); held + a key: that key is the root
  *   PLAY         the machine plays / waits (lit: playing)      REC    FREEZE: the reverb and the sky hold still (lit)
@@ -90,8 +90,9 @@ static const uint8_t P_DEF[NPARAM] = {
     64, 64, 90, 56, 60, 40, 76, 40,
     43, 53, 64, 12, 50, 40, 23, 0,
     56, 20, 90, 0, 50, 64, 0, 24,
-    64, 64, 80, 64, 19, 50, 50, 20, 50, 60, 36, 0,
+    64, 64, 80, 64, 30, 50, 50, 20, 50, 60, 36, 0,   /* (ROCKET: TEMPO 30 = 90 BPM) */
     85, 85, 85, 80, 30, 40, 70, 0};
+#define BPM_NOW (60u + (uint32_t)par[P_TEMPO])  /* ROCKET: TEMPO in whole BPM, 60 .. 187 (one step one BPM) */
 static const uint8_t SCENE_P[8] = {P_DENSITY, P_BRIGHT, P_SPACE, P_DRIFT, P_ECHO, P_BELLS, P_WIND, P_DRONE};   /* (a scene's def[]) */
 enum { PG_HOME, PG_FX, PG_ENV, PG_EDIT, PG_LFO, PG_GLO, PG_SEQ, PG_RHY, PG_NIGHT, PG_MIX1, PG_MIX2, NPAGE };
 static const uint8_t PAGE_BTN[NPAGE] = {BTN_HOME, BTN_FX, BTN_ENV, BTN_EDIT, BTN_LFO, BTN_GLO, BTN_SEQ, BTN_ARP, BTN_FX, BTN_HOME, BTN_HOME};
@@ -596,7 +597,7 @@ static void wind_render(void)
  * step plays only as often as its chance says (so no two bars are the same), a little late or early, quieter in calm
  * sections, and every four bars EVOLVE moves a step. A soft low heartbeat (a sine falling slowly, no click), a brushed
  * rim (a band of noise with a small knock), a shaker (noise, eased in), and mallets on the chord and the motif, into
- * the echo. All through a dark filter (BRIGHT) and deep into the reverb. TEMPO 60 .. 140 BPM, SWING the off-beats late */
+ * the echo. All through a dark filter (BRIGHT) and deep into the reverb. TEMPO 60 .. 187 BPM (ROCKET: a BPM a step; it stays when the scene changes), SWING the off-beats late */
 enum { DK_KICK = 1, DK_SNARE = 2, DK_HAT = 4, DK_OPEN = 8, DK_PERC = 16 };
 static volatile uint8_t dpat[16], dacc[16], dprob[16];   /* the main loop's new pattern: what, its accent, its chance (%) */
 static volatile uint32_t g_dgen;                /* a new pattern is there (the main loop counts) */
@@ -664,7 +665,7 @@ static void drums_step(void)                    /* a new step: what plays of it,
 }
 static void drums_render(void)
 {
-    uint32_t i, bpm = 60u + (uint32_t)par[P_TEMPO] * 80u / 127u, base = 661500u / bpm, sw = (uint32_t)par[P_SWING];
+    uint32_t i, bpm = BPM_NOW, base = 661500u / bpm, sw = (uint32_t)par[P_SWING];
     int32_t klp = 4000 + par[P_DKTONE] * 200;   /* TONE: the dark filter over the heartbeat, the rim */
     int32_t khp = 16000 + par[P_DKTONE] * 120;  /* .. and a gentler one over the shaker */
     tsvf_t c;
@@ -1053,7 +1054,7 @@ static void car_tick(void)                      /* once a block, while the machi
         vis_chord = gn.chord, vis_chord_seq = vis_chord_seq + 1u;
         if (gn.t_pad > BLK(600)) gn.t_pad = BLK(120 + (int32_t)arnd_n(500));
     }
-    ms = d * (int32_t)c->ms16;
+    ms = d * (int32_t)c->ms16 * 90 / (int32_t)BPM_NOW;   /* (ROCKET: the tempo; 90 BPM: as written) */
     ms += (int32_t)arnd_n((uint32_t)ms / 10u + 1u) - ms / 20;   /* a breath of rubato */
     car.t = BLK(ms) > 0 ? BLK(ms) : 1;
     if (p != -128) {
@@ -2034,6 +2035,7 @@ static void hud_draw(uint32_t y0, uint32_t now)   /* the HUD's text into this st
             static const uint8_t MIN[6] = {15, 30, 45, 60, 90, 120};
             tl = "SLEEP", tr = par[P_SLEEP] ? (put_s(put_u(val, MIN[(par[P_SLEEP] - 1) * 6 / 127]), " MIN"), val) : "OFF";
         }
+        else if (hud_mode == HUD_KNOB && hud_param == P_TEMPO) put_s(put_u(val, BPM_NOW), " BPM"), tl = "TEMPO", tr = val;   /* ROCKET */
         else if (hud_mode == HUD_KNOB && hud_param < NPARAM) put_u(val, (uint32_t)par[hud_param]), tl = P_NAME[hud_param], tr = val;
         else if (view == PG_NIGHT && vis_sleep >= 0 && vis_sleep < 256) tl = PAGE_NAME[view], tr = "MOON SETTING", cl = C_WHITE;
         else if (view == PG_RHY) tl = PAGE_NAME[view], tr = g_drums ? "PLAYING" : "OFF: SEE MIX 2", cl = C_WHITE;
@@ -2193,7 +2195,13 @@ static void scene_load(uint32_t s, int with_sets)   /* a scene: its scale, its r
     sc = &SCENES[g_scene];
     if (!with_sets) return;
     g_scale = sc->scale, g_root = sc->root;
-    for (k = 0; k < NPARAM; k++) par[k] = P_DEF[k];
+    {   /* ROCKET: a new scene keeps the tempo (and the swing): the beat goes on */
+        static int loaded;
+        int32_t tempo = par[P_TEMPO], swing = par[P_SWING];
+        for (k = 0; k < NPARAM; k++) par[k] = P_DEF[k];
+        if (loaded) par[P_TEMPO] = tempo, par[P_SWING] = swing;
+        loaded = 1;
+    }
     for (k = 0; k < 8u; k++) par[SCENE_P[k]] = sc->def[k];
     par[P_ATTACK] = (sc->atk - 1) * 127 / 79;
     par[P_RELEASE] = (sc->rel - 5) * 127 / 155;
@@ -2246,7 +2254,7 @@ static void app_main(void)
             if ((d = fm1_enc_take(ENC_KNOB1 + k)) != 0) {
                 uint32_t p = view * 4u + k;
                 if (p == P_BUSY) busy_t = now + 500u;   /* (BUSY: a new pattern once it settles) */
-                par[p] = clamp(par[p] + d * 4, 0, 127);
+                par[p] = clamp(par[p] + d * (p == P_TEMPO ? 1 : 4), 0, 127);   /* (TEMPO: a BPM a click) */
                 hud_mode = HUD_KNOB, hud_param = p, hud_until = now + 2600u;
             }
         if ((d = fm1_enc_take(ENC_ALGORITHM)) != 0) {
@@ -2257,9 +2265,14 @@ static void app_main(void)
             g_scale = ((g_scale + d) % (int32_t)NSCALE + (int32_t)NSCALE) % (int32_t)NSCALE;
             hud_msg("SCALE", SCALES[g_scale].name, 2600);
         }
-        if ((d = fm1_enc_take(ENC_PRESETS)) != 0) {
-            g_root = ((g_root + d) % 12 + 12) % 12;
-            hud_msg("ROOT", NOTE_NAME[EROOT], 2600);
+        if ((d = fm1_enc_take(ENC_PRESETS)) != 0) {   /* ROCKET: PRESETS is the tempo; SEL held + PRESETS the root */
+            if (fm1_in.buttons >> BTN_SEL & 1u) {
+                g_root = ((g_root + d) % 12 + 12) % 12, sel_used = 1;
+                hud_msg("ROOT", NOTE_NAME[EROOT], 2600);
+            } else {
+                par[P_TEMPO] = clamp(par[P_TEMPO] + d, 0, 127);
+                hud_mode = HUD_KNOB, hud_param = P_TEMPO, hud_until = now + 2600u;
+            }
         }
 
         if (g_shift != shift_seen) {            /* the piece moved to a new key: say so */
