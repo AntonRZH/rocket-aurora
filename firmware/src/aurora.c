@@ -109,7 +109,15 @@ static const char *const KM_HOW[NKMODE] = {"", "", "", ""};
 
 static volatile int32_t par[NPARAM];            /* 0 .. 127 */
 static int32_t md[NPARAM];                      /* (the audio's) how the section leans each knob (x 256) */
-#define PAR(p) clamp(par[p] + (md[p] >> 8), 0, 127)   /* a knob as the sound uses it: where it is, and the lean */
+/* a knob as the sound uses it: where it is, and the lean. ROCKET: the lean fades out towards either end, so a knob
+ * turned all the way is all the way (0 is silence, 127 the most), whatever the section wants */
+static inline int32_t par_lean(int32_t v, int32_t m)
+{
+    int32_t edge = v < 127 - v ? v : 127 - v;  /* (0 at either end, full lean from 24 in) */
+    if (edge < 24) m = m * edge / 24;
+    return v + (m >> 8);
+}
+#define PAR(p) clamp(par_lean(par[p], md[p]), 0, 127)
 static volatile int32_t g_shift;                /* (the audio's) the key the sections moved to, over the root */
 #define EROOT ((g_root + g_shift) % 12)        /* the root as it sounds */
 static volatile int32_t vis_mood;
@@ -2308,6 +2316,7 @@ static void app_main(void)
                 uint32_t p = view * 4u + k;
                 if (p == P_BUSY) busy_t = now + 500u;   /* (BUSY: a new pattern once it settles) */
                 par[p] = clamp(par[p] + d * (p == P_TEMPO ? 1 : 4), 0, 127);   /* (TEMPO: a BPM a click) */
+                md[p] = 0;                      /* ROCKET: turned, it is the player's (the section leans it again slowly) */
                 hud_mode = HUD_KNOB, hud_param = p, hud_until = now + 2600u;
             }
         if ((d = fm1_enc_take(ENC_ALGORITHM)) != 0) {
