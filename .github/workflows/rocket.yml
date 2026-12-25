@@ -46,7 +46,8 @@ jobs:
 
       - name: Build
         run: |
-          sh tools/build_fwsc.sh "1.${{ github.run_number }}"
+          n=${{ github.run_number }}
+          sh tools/build_fwsc.sh "1.$((n / 10)).$((n % 10))"   # (the package version: one digit a part, so run 12 is 1.1.2)
           (cd build && sha256sum rocket-aurora*.fwsc > SHA256SUMS && cat SHA256SUMS)
 
       - uses: actions/upload-artifact@v4
