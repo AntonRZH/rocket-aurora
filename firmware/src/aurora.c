@@ -33,6 +33,51 @@
 #include "grimm_choir.h"                     /* the choir's singers (VocalSet, CC BY 4.0: see LICENSING.md) */
 #include "uk_font.h"                         /* ROCKET: the Cyrillic fonts (Terminus, SIL OFL 1.1) */
 #include "rocket_carols.h"                   /* ROCKET: the carols (tools/gen_carols.py) */
+/* ROCKET (27 Dec 2026): the player's songs, written in FM1 Pocket's composer into a block behind RKAURORA-SONGS01 (ROCKET
+ * PUMA's layout: count, tempo, then eight songs of a name, a header and 256 sixteenths: semitones from the tonic, -128 a
+ * rest, 127 the note before held). The scene МОЯ ПІСНЯ sings the first one written, as a carol (us_make) */
+typedef struct { char name[16]; uint8_t slot, mode, len_lo, len_hi, key, scale, res[2]; int8_t n[256]; } us_song_t;
+typedef struct { uint8_t magic[16], count, bpm, res[2]; us_song_t s[8]; } us_block_t;
+static const union { us_block_t b; uint8_t raw[sizeof(us_block_t)]; } US_BLOCK __attribute__((used, aligned(4))) = {
+    .raw = {'R', 'K', 'A', 'U', 'R', 'O', 'R', 'A', '-', 'S', 'O', 'N', 'G', 'S', '0', '1', 0, 120}};
+static const us_block_t *volatile us_blk = &US_BLOCK.b;   /* (read through a volatile pointer: the app rewrites it) */
+static int8_t us_p[256], us_c[256];
+static uint8_t us_d[256];
+static carol_t us_car = {"МОЯ ПІСНЯ", 5, 9, 120, 0, us_p, us_d, us_c};
+static const us_song_t *us_song(void)          /* the first song written, if one is */
+{
+    const us_block_t *b = us_blk;
+    uint32_t k, n = b->count < 8u ? b->count : 8u;
+    for (k = 0; k < n; k++)
+        if ((b->s[k].len_lo | b->s[k].len_hi << 8) > 0) return &b->s[k];
+    return 0;
+}
+static void us_make(void)                      /* that song as a carol: its notes, each bar's first note marked */
+{
+    static const int8_t DEG[12] = {0, 0, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6};   /* (a semitone's degree, roughly) */
+    const us_song_t *s = us_song();
+    uint32_t len, i, n = 0;
+    us_car.n = 0;
+    if (!s) return;
+    len = (uint32_t)(s->len_lo | s->len_hi << 8);
+    if (len > 256u) len = 256u;
+    us_car.root = s->key % 12u, us_car.scale = s->scale == 1u ? 1u : 5u;
+    for (i = 0; i < len && n < 256u; ) {
+        int32_t v = s->n[i];
+        uint32_t d = 1;
+        if (v == 127) v = -128;                 /* (a tie with nothing before it: a rest) */
+        while (i + d < len && (i + d) % 16u != 0u && (s->n[i + d] == 127 || (v == -128 && s->n[i + d] == -128))) d++;
+        us_p[n] = (int8_t)v, us_d[n] = (uint8_t)d;
+        us_c[n] = i % 16u == 0u ? (int8_t)(v == -128 ? 0 : DEG[(v % 12 + 12) % 12]) : -1;
+        n++, i += d;
+        if (i < len && i % 16u == 0u && s->n[i] == 127) {   /* (held over the bar: it sounds on into it) */
+            uint32_t e = 1;
+            while (i + e < len && (i + e) % 16u != 0u && s->n[i + e] == 127) e++;
+            us_p[n] = (int8_t)v, us_d[n] = (uint8_t)e, us_c[n] = 0, n++, i += e;
+        }
+    }
+    us_car.n = (uint16_t)n;
+}
 
 /* ------------------------------------------------------------------ small things */
 static inline int32_t sin15(uint32_t ph)        /* a full cycle over 2^32 -> -32767 .. 32767 */
@@ -149,13 +194,13 @@ typedef struct {
     uint8_t song;                               /* ROCKET: 1 + the carol it sings (0: none, the machine alone) */
 } scene_t;
 static const scene_t SCENES[] = {
-    /* ROCKET AURORA: the carols first. Blue and gold, the sky of a Christmas night */
+    /* ROCKET AURORA: the anthem first, then the carols. Blue and gold, the sky of a Christmas night */
+    {"ГІМН УКРАЇНИ", 5, 2, 20, 30, 110, 0, 30, {34, 76, 110, 30, 56, 78, 16, 90},
+     {{255, 220, 0}, {120, 170, 255}, {0, 87, 200}}, {{1, 4, 20}, {6, 30, 70}}, 3},
     {"ЩЕДРИК", 5, 7, 30, 20, 90, 0, 40, {40, 70, 104, 40, 64, 84, 24, 72},
      {{255, 214, 40}, {255, 150, 30}, {40, 100, 235}}, {{2, 4, 18}, {10, 24, 60}}, 1},
     {"ДОБРИЙ ВЕЧІР", 5, 2, 44, 26, 100, -1, 20, {36, 60, 108, 36, 60, 80, 30, 84},
      {{255, 190, 70}, {230, 110, 40}, {60, 70, 220}}, {{4, 3, 14}, {26, 16, 44}}, 2},
-    {"ГІМН УКРАЇНИ", 5, 2, 20, 30, 110, 0, 30, {34, 76, 110, 30, 56, 78, 16, 90},
-     {{255, 220, 0}, {120, 170, 255}, {0, 87, 200}}, {{1, 4, 20}, {6, 30, 70}}, 3},
     {"НІЧ ЯКА МІСЯЧНА", 5, 9, 10, 34, 110, 0, 50, {38, 64, 112, 50, 70, 82, 30, 70},
      {{220, 230, 255}, {120, 150, 255}, {255, 200, 90}}, {{2, 3, 14}, {14, 20, 46}}, 4},
     {"ЦВІТЕ ТЕРЕН", 5, 7, 52, 24, 96, 0, 24, {40, 58, 100, 44, 62, 80, 36, 80},
@@ -174,6 +219,9 @@ static const scene_t SCENES[] = {
     {"ПОДОЛЯНОЧКА", 5, 2, 46, 18, 80, 0, 26, {50, 70, 94, 42, 60, 70, 34, 76},
      {{140, 255, 140}, {255, 230, 90}, {80, 170, 255}}, {{3, 6, 10}, {16, 36, 30}}, 11},
     /* ROCKET (25 Dec 2026): the oldest, the world's making: sea, fires, sand from the sea's floor; a low reed, embers */
+    /* ROCKET (27 Dec 2026): the player's own song, from FM1 Pocket's composer (silent until one is written in) */
+    {"МОЯ ПІСНЯ", 5, 9, 40, 24, 100, 0, 30, {40, 66, 104, 40, 64, 80, 28, 80},
+     {{120, 255, 200}, {255, 200, 60}, {40, 120, 255}}, {{2, 4, 14}, {10, 26, 50}}, NCAROL + 1},
     {"ОЙ ДАЙ БОЖЕ", 5, 7, 62, 30, 110, -1, 16, {38, 60, 110, 46, 66, 70, 40, 100},
      {{255, 160, 50}, {200, 60, 30}, {30, 80, 170}}, {{3, 2, 10}, {24, 12, 30}}, 12},
     {"BOREAL", 0, 2, 58, 28, 70, 0, 0, {52, 64, 92, 56, 60, 44, 30, 78},
@@ -1071,7 +1119,7 @@ static void gen_bell(void)                      /* a bell, or a phrase of the mo
  * otherwise: bells with the choir under the long notes, the choir alone, the bells an octave up. Its notes are counted
  * in the drums' sixteenths (car_step, on their clock), so it keeps their tempo and its bars are their bars */
 #define CAR_ID 300                              /* (the choir voice the melody holds) */
-static struct { int32_t song, i, left, rest, pass, sing, held; } car = {-2, 0, 0, 0, 0, 0, -1};
+static struct { int32_t song, i, left, rest, pass, sing, held, now; } car = {-2, 0, 0, 0, 0, 0, -1, 0};
 static volatile int32_t vis_carol = -1, vis_carol_i = -1, vis_carol_pass;   /* for the screen */
 static volatile uint32_t vis_carol_seq;          /* notes sung so far */
 static int car_singing(void) { return car.song >= 0 && car.sing; }
@@ -1080,7 +1128,9 @@ static void car_tick(void)                      /* once a block, while the machi
     int32_t song = (int32_t)SCENES[g_scene].song - 1;
     if (song != car.song) {                     /* its song begins at the next bar but one */
         if (car.held >= 0) choir_off(car.held), car.held = -1;
-        car.song = song, car.pass = 0, car.rest = 1, car.sing = 0, car.i = 0, car.left = 0;
+        car.song = song, car.pass = 0, car.rest = 0, car.sing = 0, car.i = 0, car.left = 0;
+        if (song == (int32_t)NCAROL) us_make();   /* (ROCKET: the player's song, from the composer's block) */
+        car.now = 1;                            /* (ROCKET: its first notes at once, no bars of waiting) */
         vis_carol = song, vis_carol_i = -1;
     }
 }
@@ -1093,15 +1143,16 @@ static int32_t car_step(uint32_t nx)
     uint32_t j;
     if (car.song < 0) return 0;
     if (!car.sing) {                            /* between: the machine alone, a whole number of bars */
-        if (nx != 0u) return 0;
+        if (nx != 0u && !car.now) return 0;
         if (car.rest > 0) { car.rest--; return 0; }
-        car.sing = 1, car.i = 0, car.left = 0, car.pass++, vis_carol_pass = car.pass;
+        car.sing = 1, car.i = 0, car.left = 0, car.pass++, vis_carol_pass = car.pass, car.now = 0;
     }
     if (car.left > 0 && --car.left > 0) return 0;
-    c = &CAROL[car.song];
+    c = car.song == (int32_t)NCAROL ? &us_car : &CAROL[car.song];   /* (ROCKET: МОЯ ПІСНЯ, the player's) */
+    if (!c->n) return 0;
     if (car.held >= 0) choir_off(car.held), car.held = -1;
     if (car.i >= (int32_t)c->n) {               /* the end: four to seven bars of rest */
-        car.sing = 0, car.rest = 3 + (int32_t)arnd_n(4), vis_carol_i = -1;
+        car.sing = 0, car.rest = 2 + (int32_t)arnd_n(2), vis_carol_i = -1;   /* (ROCKET: two or three bars between) */
         return 0;
     }
     p = c->pit[car.i], d = c->dur[car.i];
@@ -2256,6 +2307,10 @@ static void scene_load(uint32_t s, int with_sets)   /* a scene: its scale, its r
     sc = &SCENES[g_scene];
     if (!with_sets) return;
     g_scale = sc->scale, g_root = sc->root;
+    if (sc->song == NCAROL + 1) {              /* ROCKET: МОЯ ПІСНЯ: the song's own key and scale */
+        const us_song_t *us = us_song();
+        if (us) g_root = us->key % 12u, g_scale = us->scale == 1u ? 1u : 5u;
+    }
     {   /* ROCKET: a new scene keeps the tempo (and the swing): the beat goes on */
         static int loaded;
         int32_t tempo = par[P_TEMPO], swing = par[P_SWING];
