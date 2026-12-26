@@ -8,10 +8,12 @@ stretch = 1
 lead = DX7:BELL
 meter = 3/4
 melody =
-  ( Bb4/4 A4/2 Bb4/2 G4/4 | )x4
-  G5/4 G5/4 F5/2 Eb5/2 | D5/4 D5/4 C5/2 Bb4/2 | C5/4 C5/4 D5/2 C5/2 | G4/4 G4/4 G4/4 |
+  # (Leontovych's shape: the four-note call, again and again; "Вийди, вийди"; the call up a fourth; the run; the call)
+  ( Bb4/4 A4/2 Bb4/2 G4/4 | )x8
+  ( G5/4 G5/4 F5/2 Eb5/2 | D5/4 D5/4 C5/2 Bb4/2 | C5/4 C5/4 D5/2 C5/2 | G4/4 G4/4 G4/4 | )x2
+  ( Eb5/4 D5/2 Eb5/2 C5/4 | )x4
   ( D4/2 E4/2 F#4/2 G4/2 A4/2 Bb4/2 | C5/2 D5/2 C5/4 Bb4/4 | )x2
-  ( Bb4/4 A4/2 Bb4/2 G4/4 | )x4
+  ( Bb4/4 A4/2 Bb4/2 G4/4 | )x8
 
 [song]
 id = DOBRYI VECIR
