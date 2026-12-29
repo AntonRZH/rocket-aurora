@@ -2334,6 +2334,26 @@ static void hud_status(uint32_t ms)
     hud_msg(l, r, ms);
 }
 
+/* FM1 Pocket's MIXER, on MIDI channel 16 (as the TIGER family's): 20..27 the parts' levels (PADS, BELLS, CHOIR, DRONE,
+ * WIND, LAKE, LOONS, DRUMS: MIX 1 and MIX 2's knobs, 0..127); 30..37 their mutes (64 and up muted: the level kept and
+ * given back); 61 the tempo, 60 + v BPM */
+static const uint8_t PM_PAR[8] = {P_PADS, P_BVOL, P_CVOL, P_DRONE, P_WIND, P_LAKE, P_LVOL, P_DLEVEL};
+static int16_t pm_keep[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
+static int pocket_mix(uint32_t cc, uint32_t v)
+{
+    if (cc >= 20u && cc < 28u) {
+        uint32_t i = cc - 20u;
+        if (pm_keep[i] >= 0) pm_keep[i] = (int16_t)v; else par[PM_PAR[i]] = (int32_t)v;
+    } else if (cc >= 30u && cc < 38u) {
+        uint32_t i = cc - 30u;
+        if (v >= 64u && pm_keep[i] < 0) { pm_keep[i] = (int16_t)par[PM_PAR[i]]; par[PM_PAR[i]] = 0; }
+        else if (v < 64u && pm_keep[i] >= 0) { par[PM_PAR[i]] = pm_keep[i]; pm_keep[i] = -1; }
+    } else if (cc == 61u)
+        par[P_TEMPO] = (int32_t)v;
+    else
+        return 0;
+    return 1;
+}
 static void app_main(void)
 {
     uint32_t prev_keys = 0, k, t_led = 0, latched = 0, sel_used = 0, busy_t = 0, sung = 0, save_used = 0, home_used = 0;
@@ -2544,6 +2564,7 @@ static void app_main(void)
         {                                       /* MIDI in: notes play the pads too (as they come: not snapped) */
             uint8_t s, d1, d2;
             while (midi_get(&s, &d1, &d2)) {
+                if (s == 0xBFu && pocket_mix(d1, d2)) continue;   /* (FM1 Pocket's MIXER) */
                 if ((s & 0xF0u) == 0x90u && d2) ev_put(32u + d1, d1, 1);
                 else if ((s & 0xF0u) == 0x80u || (s & 0xF0u) == 0x90u) ev_put(32u + d1, d1, 0);
             }
